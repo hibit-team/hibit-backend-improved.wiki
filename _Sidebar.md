@@ -1,4 +1,4 @@
-## [Home](https://github.com/hibit-team/hibit-backend/wiki)
+## [Home](https://github.com/hibit-team/hibit-backend-improved/wiki)
 
 - [ERD](https://github.com/devFancy/hibit-backend-improved/wiki/ERD)
 
