@@ -35,9 +35,9 @@
 ## 공통
 
 - 테스트 메서드명은 `한글`로 작성한다.
-  * 한글로 작성 시, 테스트 메소드의 `@DisplayName` 어노테이션을 생략한다.
 - (**중요**) given, when, then 주석을 명시적으로 붙인다.
-  * 나누기 곤란한 경우에는 given, when & then과 같이 `&`으로 합쳐서 작성한다.
+  - 나누기 곤란한 경우에는 given, when & then과 같이 `&`으로 합쳐서 작성한다.
+
 ```markdown
 // given & when
 // when & then
@@ -52,11 +52,11 @@
 void 회원의_email_형식이_맞지_않으면_예외가_발생한다.(final String email) {
       // given
       String name = "Moon Junyong";
-      String profileImageUrl = "https://avatars.githubusercontent.com/u/83820185?v=4";
-      Role role = Role.USER;
+      String nickname = "Moon Junyong";
+      private SocialType socialType;
 
       // when & then
-      assertThatThrownBy(() -> new Member(email, name, profileImageUrl, role))
+      assertThatThrownBy(() -> new Member(email, nickname, SocialType.GOOGLE))
           .isInstanceOf(InvalidMemberException.class)
           .hasMessage("이메일 형식이 올바르지 않습니다.");
     }
@@ -69,17 +69,85 @@ void 회원의_email_형식이_맞지_않으면_예외가_발생한다.(final St
 void 회원을_생성한다() {
     //given
     String email = "fancy.junyongmoon@gmail.com";
-    String name = "Moon Junyong";
-    String profileImageUrl = "https://avatars.githubusercontent.com/u/83820185?v=4";
-    Role role = Role.USER;
+    String nickname = "Moon Junyong";
+    private SocialType socialType;
 
 
     // when & then
-    assertDoesNotThrow(() -> new Member(email, name, profileImageUrl, role));
+    assertDoesNotThrow(() -> new Member(email, nickname, SocialType.GOOGLE));
 }
 ```
 
 ## 통합 테스트
 
--  테스트의 given 데이터를 **문장형 테스트**로 작성한다.
-- 테스트를 위한 Dto 객체는 TestClass의 필드로 선언한다.
+```java
+class PostServiceTest extends IntegrationTestSupport {
+
+    @Autowired
+    private PostRepository postRepository;
+
+    @Autowired
+    private ProfileRepository profileRepository;
+
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Autowired
+    private PostService postService;
+
+    @AfterEach
+    void tearDown() {
+        postRepository.deleteAllInBatch();
+        profileRepository.deleteAllInBatch();
+        memberRepository.deleteAllInBatch();
+    }
+
+    @DisplayName("게시글을 등록한 페이지를 반환한다.")
+    @Test
+    void 게시글을_등록한_페이지를_반환한다() {
+        // given
+        Member 팬시 = 팬시();
+        memberRepository.save(팬시);
+        Member member = memberRepository.getById(팬시.getId());
+
+        Profile 팬시_프로필 = 팬시_프로필(member);
+        profileRepository.save(팬시_프로필);
+
+        // when
+        PostCreateRequest request = getPostCreateRequest();
+        Long newPostId = postService.save(팬시_프로필.getMember().getId(), request);
+        Post savedPost = postRepository.findByMemberId(팬시.getId()).orElse(null);
+
+        // then
+        assertThat(newPostId).isNotNull();
+        assertAll(
+                () -> assertEquals(게시글제목1, savedPost.getTitle()),
+                () -> assertEquals(게시글내용1, savedPost.getContent()),
+                () -> assertEquals(전시회제목1, savedPost.getExhibition()),
+                () -> assertEquals(전시관람인원1, savedPost.getExhibitionAttendance()),
+                () -> assertEquals(전시관람희망날짜1, savedPost.getPossibleTime()),
+                () -> assertEquals(오픈채팅방Url1, savedPost.getOpenChatUrl()),
+                () -> assertEquals(함께하고싶은활동1, savedPost.getTogetherActivity()),
+                () -> assertEquals(전시관람인원1, savedPost.getExhibitionAttendance()),
+                () -> assertEquals(게시글이미지1, savedPost.getImageName())
+        );
+    }
+    private static PostCreateRequest getPostCreateRequest() {
+        PostCreateRequest request = PostCreateRequest.builder()
+                .title(게시글제목1)
+                .content(게시글내용1)
+                .exhibition(전시회제목1)
+                .exhibitionAttendance(전시관람인원1)
+                .possibleTime(전시관람희망날짜1)
+                .openChatUrl(오픈채팅방Url1)
+                .togetherActivity(함께하고싶은활동1)
+                .imageName(게시글이미지1)
+                .postStatus(모집상태1)
+                .build();
+        return request;
+    }
+}
+```
+
+- `@AfterEach` 어노테이션을 활용한다. -> 테스트 속도와 성능면에서 `deleteAllInBach()`를 하용한다. (테이블의 연관관계를 고려해서, 메서드 순서를 지정해줘야 한다)
+- `Classicist` 방식(진짜 객체)으로 테스트한다. -> **상태 검증**을 통한 의존 객체의 구현보다는 **실제 입/출력 값**을 통해 검증하는 테스트
